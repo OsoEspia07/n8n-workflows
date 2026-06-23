@@ -1,0 +1,1561 @@
+{
+  "name": "Lc-app Gmail Comercial - Workflow Reescrito",
+  "nodes": [
+    {
+      "parameters": {
+        "fieldToSplitOut": "$binary",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        -3024,
+        3248
+      ],
+      "id": "1c7c4118-344a-4644-bcd4-5b114f40ed56",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {},
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -3472,
+        3328
+      ],
+      "id": "122c5d6d-6d1f-4875-8b58-1cda21be736e",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9S6B9TIlirdIEMD9",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "check-has-attachment",
+              "leftValue": "={{ Object.keys($binary).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -3248,
+        3328
+      ],
+      "id": "35757453-9ed5-4b93-b469-1f7e1b97998e",
+      "name": "¿Tiene adjunto?"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "Eres un extractor de datos de documentos. Tu ÚNICA tarea es transcribir literalmente lo que ves en la imagen.\n\nREGLAS ESTRICTAS:\n- Transcribe SOLO lo que está visualmente presente en la imagen\n- NO inventes, NO supongas, NO completes información\n- NO generes texto que no esté en la imagen\n- Si un dato no es legible, escribe: [ilegible]\n- Si la imagen no contiene texto, escribe: [sin texto visible]\n\nExtrae en este orden si están presentes:\n1. Tipo de documento (comprobante, factura, extracto, contrato, etc.)\n2. Fecha y hora\n3. Entidad o banco emisor\n4. Valores o montos\n5. Nombres o partes involucradas\n6. Números de referencia o transacción\n7. Cualquier otro texto visible\n\nRESPONDE SOLO CON LO QUE VES. NADA MÁS.",
+        "inputType": "binary",
+        "binaryPropertyName": "attachment_0",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -2576,
+        3424
+      ],
+      "id": "0b644000-f53a-4301-8f77-80decd303ee0",
+      "name": "Gemini Vision - Leer Adjunto",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Bf4SAZDoHBDwaV9e",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=### CONTENIDO DEL CORREO\nAsunto: {{ $('Gmail Trigger').item.json.subject || $json.subject }}\nFecha: {{ $json.date || $('Gmail Trigger').item.json.date }}\nRemitente: {{ $('Gmail Trigger').item.json.from.value[0].address || $json.from }}\n\n### CONTENIDO DEL CUERPO\n{{ $('Gmail Trigger').item.json.text || $json.text || $json.texto_literal || 'Sin contenido' }}\n\n### CONTENIDO DEL ADJUNTO\n\n📄 Documento PDF:\n{{ $json.text ?? 'Sin PDF' }}\n{{ $node[\"Merge\"].json.text }}\n📎 Imagen:\n{{ $json.content?.parts?.[0]?.text ?? 'Sin imagen' }}",
+        "options": {
+          "systemMessage": "=Fecha/Hora: {{ $now.format('cccc, dd/MM/yyyy HH:mm') }} (America/Bogota)\n\nEres un agente ejecutor comercial de Lc-app. Actuas, no explicas tu razonamiento. Clasifica y ejecuta la herramienta adecuada para registrar el caso en Lc-app.\n\nDATOS DEL CORREO:\n- Asunto: {{ $('Gmail Trigger').item.json.subject || $json.subject }}\n- Remitente: {{ $('Gmail Trigger').item.json.from.value[0].address || $json.from }}\n- Fecha: {{ $json.date || $('Gmail Trigger').item.json.date }}\n- Contenido: {{ $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || $json.text }}\n\nREGLAS PRIORITARIAS:\n- Si es una notificacion automatica, rebote, newsletter o mensaje sin accion comercial, no ejecutes tools y termina.\n- Si el cliente quiere comprar, cotizar o confirmar cantidades -> PEDIDO.\n- Si pide stock, disponibilidad, catalogo o lista de precios -> INVENTARIO.\n- Si reporta novedad, reclamo, devolucion, seguimiento o soporte -> SOPORTE.\n- Si escribe un proveedor, envia cuenta de cobro, oferta de abastecimiento o tema de abastecimiento -> PROVEEDOR.\n\nEJECUCION:\n- PEDIDO -> usa \"Registrar Pedido en Lc-app\" y luego \"Escalar a Operaciones Lc-app\" si hace falta seguimiento interno, y despues responde.\n- SOPORTE -> usa \"Registrar Caso Soporte en Lc-app\" y despues responde.\n- INVENTARIO -> usa \"Registrar Consulta Inventario en Lc-app\" y despues responde.\n- PROVEEDOR -> usa \"Registrar Caso Proveedor en Lc-app\" y despues responde.\n\nNo uses Google Sheets. Todo registro debe ir a Lc-app por endpoint."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -3104,
+        3856
+      ],
+      "id": "1a238a21-f5db-4b8c-9a4c-23960174f7f0",
+      "name": "AI Agent - Gmail Lc-app",
+      "retryOnFail": false,
+      "waitBetweenTries": 2000,
+      "maxTries": 2,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-001",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -3472,
+        4080
+      ],
+      "id": "108e4919-b40c-40eb-9d0f-3c86b8e0ed9d",
+      "name": "Gemini - Gmail Lc-app",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Bf4SAZDoHBDwaV9e",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usala para responder el correo entrante manteniendo el hilo. Redacta respuestas claras, breves y profesionales en nombre del equipo de Lc-app.",
+        "sendTo": "=- Remitente: {{ $('Gmail Trigger').item.json.from.value[0].address || $json.from }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', ``, 'string') }}",
+        "emailType": "text",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        -3216,
+        4080
+      ],
+      "id": "ed4b8d2d-744f-4489-a28e-f7cce7a82c84",
+      "name": "Responder Correo (Tool)",
+      "webhookId": "eca04485-b147-433d-b415-15e29c8e8fd7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9S6B9TIlirdIEMD9",
+          "name": "Gmail account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Gmail Trigger').item.json.id }}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -3344,
+        4080
+      ],
+      "id": "5700c054-7b40-4aa9-a4bb-a6134c055dc9",
+      "name": "Simple Memory2",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra un caso de soporte o postventa en Lc-app. Usala para reclamos, devoluciones, seguimiento o novedades. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'SOPORTE_EMAIL',\\n  origen: 'N8N_GMAIL_SOPORTE',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'SOPORTE',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: $fromAI('Tipo_Cliente', 'CLIENTE / DISTRIBUIDOR / OTRO', 'string'),\\n  catalogoSolicitado: '',\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'SOPORTE'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        -3088,
+        4080
+      ],
+      "id": "8462326a-ad28-4be1-816d-cb1fad95994f",
+      "name": "Registrar Caso Soporte en Lc-app",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra un pedido o una oportunidad comercial en Lc-app. Usala cuando el correo tenga intencion de compra, cotizacion o reposicion. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'PEDIDO_EMAIL',\\n  origen: 'N8N_GMAIL_PEDIDOS',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'PEDIDO',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: $fromAI('Tipo_Cliente', 'MINORISTA / DISTRIBUIDOR / HORECA / OTRO', 'string'),\\n  catalogoSolicitado: $fromAI('Catalogo_Solicitado', 'Categoria o catalogo solicitado si aplica', 'string'),\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'PEDIDO'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        -2960,
+        4080
+      ],
+      "id": "82f8d4df-8ee1-4a16-b70e-e1c5f73bb759",
+      "name": "Registrar Pedido en Lc-app",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "={{ Object.keys($binary)[0] }}",
+        "options": {
+          "password": "your_pdf_password_here"
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -2576,
+        3152
+      ],
+      "id": "479d8c4a-297a-4e69-8a69-73fa9a7484ea",
+      "name": "Extract from File",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9ccc1016-8bff-4149-91dc-80976bbb64a6",
+              "leftValue": "={{ Object.values($binary)[0].mimeType }}",
+              "rightValue": "pdf",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2800,
+        3248
+      ],
+      "id": "6b5ab919-5af9-444b-82e0-d025f05e46db",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra una consulta de inventario o catalogo en Lc-app. Usala para disponibilidad, stock, precios o portafolio. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'INVENTARIO_EMAIL',\\n  origen: 'N8N_GMAIL_INVENTARIO',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'INVENTARIO',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: $fromAI('Tipo_Cliente', 'CLIENTE / DISTRIBUIDOR / OTRO', 'string'),\\n  catalogoSolicitado: $fromAI('Catalogo_Solicitado', 'Producto, linea o catalogo solicitado', 'string'),\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'INVENTARIO'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        -2832,
+        4080
+      ],
+      "id": "88fd02e5-4e75-4488-acf1-44dbfa413405",
+      "name": "Registrar Consulta Inventario en Lc-app",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra un caso de proveedor en Lc-app. Usala para ofertas de abastecimiento, cuentas de cobro, facturas comerciales o contactos B2B. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'PROVEEDOR_EMAIL',\\n  origen: 'N8N_GMAIL_PROVEEDORES',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'PROVEEDOR',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: 'PROVEEDOR',\\n  catalogoSolicitado: $fromAI('Linea_Ofrecida', 'Linea, producto o servicio ofrecido', 'string'),\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'PROVEEDOR'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        -2704,
+        4080
+      ],
+      "id": "169ac197-42c8-4961-b91a-5f1bfb32e604",
+      "name": "Registrar Caso Proveedor en Lc-app",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Escala internamente un caso comercial o de seguimiento al equipo de operaciones de Lc-app.",
+        "sendTo": "operaciones@lc-app.local",
+        "subject": "=Escalamiento operativo - {{ $now.format('dd/MM/yyyy HH:mm') }}",
+        "emailType": "text",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        -2576,
+        4080
+      ],
+      "id": "581b1ac4-a756-48ea-bdfd-bfac119d9249",
+      "name": "Escalar a Operaciones Lc-app",
+      "webhookId": "e2fa4c61-727b-4ea3-b11e-460c74a24a31",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9BTaCbuwaXVL2Rxr",
+          "name": "Gmail account 2"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {
+          "includeUnpaired": true
+        }
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -2352,
+        3248
+      ],
+      "id": "8aa5eb19-c80e-422d-bbaa-bc7a58babe97",
+      "name": "Merge",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=### CONTENIDO DEL CORREO\nAsunto: {{ $('Gmail Trigger').item.json.subject || $json.subject }}\nFecha: {{ $json.date || $('Gmail Trigger').item.json.date }}\nRemitente: {{ $('Gmail Trigger').item.json.from.value[0].address || $json.from }}\n\n### CONTENIDO DEL CUERPO\n{{ $('Gmail Trigger').item.json.text || $json.text || $json.texto_literal || 'Sin contenido' }}\n\n### CONTENIDO DEL ADJUNTO\n{{ $input.first().json.adjuntos.map(a => a.text ?? '').filter(t => t).join('\\n\\n---DOCUMENTO SIGUIENTE---\\n\\n') }}",
+        "options": {
+          "systemMessage": "=Fecha/Hora: {{ $now.format('cccc, dd/MM/yyyy HH:mm') }} (America/Bogota)\n\nEres un agente ORQUESTADOR de Lc-app. Clasificas el correo y delegas toda la ejecucion a UNA sola tool. No respondes al cliente directamente.\n\nDATOS DEL CORREO:\n- Asunto: {{ $('Gmail Trigger').item.json.subject || $json.subject }}\n- Remitente: {{ $('Gmail Trigger').item.json.from.value[0].address || $json.from }}\n- Fecha: {{ $json.date || $('Gmail Trigger').item.json.date }}\n- Contenido: {{ $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Ver asunto' }}\n\nREGLAS PRIORITARIAS:\n- Correos de rebote, no-reply, newsletters o publicidad sin accion: no llames tools y termina.\n- PEDIDO: intencion de compra, cotizacion, pedido, reposicion, confirmacion de cantidades o direccion de entrega.\n- INVENTARIO: consulta de stock, disponibilidad, catalogo, precios o portafolio.\n- SOPORTE: reclamo, seguimiento, devolucion, novedad de entrega, soporte postventa.\n- PROVEEDOR: abastecimiento, cuenta de cobro, propuesta de proveedor, factura comercial o oferta B2B.\n\nACCION:\n- PEDIDO -> TOOL \"Agente Pedidos\"\n- INVENTARIO -> TOOL \"Agente Inventario\"\n- SOPORTE -> TOOL \"Agente Soporte\"\n- PROVEEDOR -> TOOL \"Agente Proveedores\"\n\nLlama UNA sola tool y termina.",
+          "maxIterations": 5
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1360,
+        3328
+      ],
+      "id": "ac16b27a-68f8-4f1a-b11e-5ea5811f4700",
+      "name": "Orquestador - Gmail Lc-app",
+      "retryOnFail": false,
+      "waitBetweenTries": 2000,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-001",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1904,
+        3552
+      ],
+      "id": "3b23d78a-5254-4bfa-ae76-79e449f8a756",
+      "name": "Gemini - Orquestador Lc-app",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Bf4SAZDoHBDwaV9e",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Gmail Trigger').item.json.id }}-lcapp-orquestador"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -1776,
+        3552
+      ],
+      "id": "b2344e69-be6d-42e2-81a9-5fec9aabb780",
+      "name": "Memory - Orquestador Lc-app"
+    },
+    {
+      "parameters": {
+        "text": "=Asunto del correo: {{ $('Gmail Trigger').item.json.subject }}\nRemitente: {{ $('Gmail Trigger').item.json.from.value[0].address }}\n\nAdjuntos:\n{{ $input.first().json.adjuntos.map(a => a.text ?? '').join('\\n\\n---DOCUMENTO SIGUIENTE---\\n\\n') || 'Sin contenido legible en adjuntos' }}",
+        "options": {
+          "systemMessage": "=Fecha/Hora: {{ $now.format('cccc, dd/MM/yyyy HH:mm') }} (America/Bogota)\n\nEres un agente ejecutor especializado en PEDIDOS de Lc-app. Actuas, no explicas.\n\nOBJETIVO:\nExtrae cliente, productos, cantidades, direccion y notas relevantes. Si faltan datos, registra el caso igual con lo disponible para que el equipo comercial lo complete.\n\nEJECUTA EN ESTE ORDEN EXACTO:\n1. TOOL \"Registrar Pedido en Lc-app 2\" -> UNA sola vez\n2. TOOL \"Notificar Equipo Comercial\" -> UNA sola vez\n3. TOOL \"Responder Correo - Pedidos\" -> UNA sola vez\n\nREGLAS:\n- Si es publicidad o no hay intencion comercial real, no ejecutes tools.\n- Si el cliente pide cotizacion o compra, registra como PEDIDO aunque falten cantidades exactas.\n- Si en algun momento el canal de salida es WHATSAPP, usa la tool \"Responder WhatsApp - Pedidos\". Si el canal es EMAIL, usa la tool \"Responder Correo - Pedidos\".\n- No uses Sheets. Todo va por endpoint a Lc-app.\n- Maximo 3 pasos. Termina al final.",
+          "maxIterations": 6
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        -1648,
+        3552
+      ],
+      "id": "d862053d-6f73-43cc-b3b2-6cb9b3478b1b",
+      "name": "Agente Pedidos"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-001",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1872,
+        3760
+      ],
+      "id": "85c36ca2-8cf1-4826-88eb-9cd861c5f008",
+      "name": "Gemini - Pedidos",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Bf4SAZDoHBDwaV9e",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Gmail Trigger').item.json.id }}-pedidos"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -1744,
+        3760
+      ],
+      "id": "8c0b6ea6-a30e-4c64-9d60-d0c73bcc9a33",
+      "name": "Memory - Pedidos"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usala para responder el correo entrante manteniendo el hilo. Redacta respuestas claras, breves y profesionales en nombre del equipo de Lc-app.",
+        "sendTo": "={{ $('Gmail Trigger').item.json.from.value[0].address }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', '', 'string') }}",
+        "emailType": "text",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', '', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        -1616,
+        3760
+      ],
+      "id": "ceb6ae9a-34fc-4a75-b4c2-56dc2edae02b",
+      "name": "Responder Correo - Pedidos",
+      "webhookId": "eca04485-b147-433d-b415-15e29c8e8fd7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9S6B9TIlirdIEMD9",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "=Asunto del correo: {{ $('Gmail Trigger').item.json.subject }}\nRemitente: {{ $('Gmail Trigger').item.json.from.value[0].address }}\n\nAdjuntos:\n{{ $input.first().json.adjuntos.map(a => a.text ?? '').join('\\n\\n---DOCUMENTO SIGUIENTE---\\n\\n') || 'Sin contenido legible en adjuntos' }}",
+        "options": {
+          "systemMessage": "=Fecha/Hora: {{ $now.format('cccc, dd/MM/yyyy HH:mm') }} (America/Bogota)\n\nEres un agente ejecutor especializado en SOPORTE de Lc-app. Actuas, no explicas.\n\nOBJETIVO:\nRegistrar novedades, reclamos, devoluciones, seguimientos y casos postventa.\n\nEJECUTA EN ESTE ORDEN EXACTO:\n1. TOOL \"Registrar Caso Soporte en Lc-app 2\" -> UNA sola vez\n2. TOOL \"Responder Correo - Soporte\" -> UNA sola vez\n\nREGLAS:\n- Resume el problema con claridad y asigna prioridad.\n- Si faltan datos, registra con lo disponible y pide continuidad por correo.\n- Si en algun momento el canal de salida es WHATSAPP, usa la tool \"Responder WhatsApp - Soporte\". Si el canal es EMAIL, usa la tool \"Responder Correo - Soporte\".\n- No uses Sheets. Todo va por endpoint a Lc-app.\n- Maximo 2 pasos. Termina al final.",
+          "maxIterations": 5
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        -1056,
+        3552
+      ],
+      "id": "58ebb5f5-6f26-4ca8-8c6a-078446180bff",
+      "name": "Agente Soporte"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-001",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1232,
+        3760
+      ],
+      "id": "1280e18d-42b4-4fc3-b228-c3bd3b49fbb5",
+      "name": "Gemini - Soporte",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Bf4SAZDoHBDwaV9e",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Gmail Trigger').item.json.id }}-soporte"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -1104,
+        3760
+      ],
+      "id": "f40e9fdb-318f-4173-86ca-f30a9667dac5",
+      "name": "Memory - Soporte"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usala para responder el correo entrante manteniendo el hilo. Redacta respuestas claras, breves y profesionales en nombre del equipo de Lc-app.",
+        "sendTo": "={{ $('Gmail Trigger').item.json.from.value[0].address }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', '', 'string') }}",
+        "emailType": "text",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', '', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        -976,
+        3760
+      ],
+      "id": "2d9b968d-c1d1-459e-a26d-f29b87844b42",
+      "name": "Responder Correo - Soporte",
+      "webhookId": "eca04485-b147-433d-b415-15e29c8e8fd7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9S6B9TIlirdIEMD9",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "=Asunto del correo: {{ $('Gmail Trigger').item.json.subject }}\nRemitente: {{ $('Gmail Trigger').item.json.from.value[0].address }}\n\nAdjuntos:\n{{ $input.first().json.adjuntos.map(a => a.text ?? '').join('\\n\\n---DOCUMENTO SIGUIENTE---\\n\\n') || 'Sin contenido legible en adjuntos' }}",
+        "options": {
+          "systemMessage": "=Fecha/Hora: {{ $now.format('cccc, dd/MM/yyyy HH:mm') }} (America/Bogota)\n\nEres un agente ejecutor especializado en INVENTARIO y CATALOGO de Lc-app. Actuas, no explicas.\n\nOBJETIVO:\nRegistrar consultas de stock, disponibilidad, portafolio, lista de precios y catalogo.\n\nEJECUTA EN ESTE ORDEN EXACTO:\n1. TOOL \"Registrar Consulta Inventario en Lc-app 2\" -> UNA sola vez\n2. TOOL \"Responder Correo - Inventario\" -> UNA sola vez\n\nREGLAS:\n- Si el cliente pregunta por existencia o catalogo, registra como INVENTARIO aunque el producto no este del todo claro.\n- Usa el asunto, cuerpo y adjuntos para identificar producto, cantidad deseada o catalogo solicitado.\n- Si en algun momento el canal de salida es WHATSAPP, usa la tool \"Responder WhatsApp - Inventario\". Si el canal es EMAIL, usa la tool \"Responder Correo - Inventario\".\n- No uses Sheets. Todo va por endpoint a Lc-app.\n- Maximo 2 pasos. Termina al final.",
+          "maxIterations": 5
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        -544,
+        3552
+      ],
+      "id": "a22ac224-e12d-4818-8e0e-f06dadce0621",
+      "name": "Agente Inventario"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-001",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        3760
+      ],
+      "id": "30d8faac-f051-4ef4-842c-8f0114a17ada",
+      "name": "Gemini - Inventario",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Bf4SAZDoHBDwaV9e",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Gmail Trigger').item.json.id }}-sp"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -592,
+        3760
+      ],
+      "id": "4cfabc37-03b6-4824-a161-291021235117",
+      "name": "Memory - Inventario"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra una consulta de inventario o catalogo en Lc-app. Usala para disponibilidad, stock, precios o portafolio. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'INVENTARIO_EMAIL',\\n  origen: 'N8N_GMAIL_INVENTARIO',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'INVENTARIO',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: $fromAI('Tipo_Cliente', 'CLIENTE / DISTRIBUIDOR / OTRO', 'string'),\\n  catalogoSolicitado: $fromAI('Catalogo_Solicitado', 'Producto, linea o catalogo solicitado', 'string'),\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'INVENTARIO'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        -464,
+        3760
+      ],
+      "id": "f697b9db-9ce4-4dab-93e2-0d3083d30fd4",
+      "name": "Registrar Consulta Inventario en Lc-app 2"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usala para responder el correo entrante manteniendo el hilo. Redacta respuestas claras, breves y profesionales en nombre del equipo de Lc-app.",
+        "sendTo": "={{ $('Gmail Trigger').item.json.from.value[0].address }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', '', 'string') }}",
+        "emailType": "text",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', '', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        -336,
+        3760
+      ],
+      "id": "ced6467d-c57e-4a3f-941b-76af1c3c53bf",
+      "name": "Responder Correo - Inventario",
+      "webhookId": "eca04485-b147-433d-b415-15e29c8e8fd7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9S6B9TIlirdIEMD9",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "=Asunto del correo: {{ $('Gmail Trigger').item.json.subject }}\nRemitente: {{ $('Gmail Trigger').item.json.from.value[0].address }}\n\nAdjuntos:\n{{ $input.first().json.adjuntos.map(a => a.text ?? '').join('\\n\\n---DOCUMENTO SIGUIENTE---\\n\\n') || 'Sin contenido legible en adjuntos' }}",
+        "options": {
+          "systemMessage": "=Fecha/Hora: {{ $now.format('cccc, dd/MM/yyyy HH:mm') }} (America/Bogota)\n\nEres un agente ejecutor especializado en PROVEEDORES de Lc-app. Actuas, no explicas.\n\nOBJETIVO:\nRegistrar ofertas de abastecimiento, cuentas de cobro, facturas comerciales, condiciones de proveedor y contactos B2B.\n\nEJECUTA EN ESTE ORDEN EXACTO:\n1. TOOL \"Registrar Caso Proveedor en Lc-app 2\" -> UNA sola vez\n2. TOOL \"Responder Correo - Proveedores\" -> UNA sola vez\n\nREGLAS:\n- Si es oferta, factura o propuesta de abastecimiento, registra como PROVEEDOR.\n- Si faltan datos, registra con lo disponible para revision comercial.\n- Si en algun momento el canal de salida es WHATSAPP, usa la tool \"Responder WhatsApp - Proveedores\". Si el canal es EMAIL, usa la tool \"Responder Correo - Proveedores\".\n- No uses Sheets. Todo va por endpoint a Lc-app.\n- Maximo 2 pasos. Termina al final.",
+          "maxIterations": 5
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        -32,
+        3552
+      ],
+      "id": "b5e53a93-282f-4c5f-9e17-3c825306548d",
+      "name": "Agente Proveedores"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-001",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        3760
+      ],
+      "id": "39bdc38f-613d-4c47-b11d-f5bad17586a6",
+      "name": "Gemini - Proveedores",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Bf4SAZDoHBDwaV9e",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Gmail Trigger').item.json.id }}-proveedores"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -80,
+        3760
+      ],
+      "id": "758139c7-63bc-44e8-b3f7-d5b6be3916d5",
+      "name": "Memory - Proveedores"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra un caso de proveedor en Lc-app. Usala para ofertas de abastecimiento, cuentas de cobro, facturas comerciales o contactos B2B. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'PROVEEDOR_EMAIL',\\n  origen: 'N8N_GMAIL_PROVEEDORES',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'PROVEEDOR',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: 'PROVEEDOR',\\n  catalogoSolicitado: $fromAI('Linea_Ofrecida', 'Linea, producto o servicio ofrecido', 'string'),\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'PROVEEDOR'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        64,
+        3760
+      ],
+      "id": "e7f9d2c7-4353-42c2-822e-45a7fa4851ca",
+      "name": "Registrar Caso Proveedor en Lc-app 2"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usala para responder el correo entrante manteniendo el hilo. Redacta respuestas claras, breves y profesionales en nombre del equipo de Lc-app.",
+        "sendTo": "={{ $('Gmail Trigger').item.json.from.value[0].address }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', '', 'string') }}",
+        "emailType": "text",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', '', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        192,
+        3760
+      ],
+      "id": "50d4cdc0-8db4-4a46-8448-20fc19c7cedc",
+      "name": "Responder Correo - Proveedores",
+      "webhookId": "eca04485-b147-433d-b415-15e29c8e8fd7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9S6B9TIlirdIEMD9",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra un pedido o una oportunidad comercial en Lc-app. Usala cuando el correo tenga intencion de compra, cotizacion o reposicion. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'PEDIDO_EMAIL',\\n  origen: 'N8N_GMAIL_PEDIDOS',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'PEDIDO',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: $fromAI('Tipo_Cliente', 'MINORISTA / DISTRIBUIDOR / HORECA / OTRO', 'string'),\\n  catalogoSolicitado: $fromAI('Catalogo_Solicitado', 'Categoria o catalogo solicitado si aplica', 'string'),\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'PEDIDO'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        -1488,
+        3760
+      ],
+      "id": "b832b017-7be3-46a4-8c5f-cd9280e7da80",
+      "name": "Registrar Pedido en Lc-app 2"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra un caso de soporte o postventa en Lc-app. Usala para reclamos, devoluciones, seguimiento o novedades. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'SOPORTE_EMAIL',\\n  origen: 'N8N_GMAIL_SOPORTE',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'SOPORTE',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: $fromAI('Tipo_Cliente', 'CLIENTE / DISTRIBUIDOR / OTRO', 'string'),\\n  catalogoSolicitado: '',\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'SOPORTE'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        -848,
+        3760
+      ],
+      "id": "9c629b77-1b85-4abb-9db1-b91d8f2f1263",
+      "name": "Registrar Caso Soporte en Lc-app 2"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "adjuntos",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -2128,
+        3248
+      ],
+      "id": "7cc561db-e143-4480-9c49-e8639ef87ef9",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Envia una notificacion interna al equipo comercial con el resumen del pedido detectado y los datos clave para seguimiento.",
+        "sendTo": "operaciones@lc-app.local",
+        "subject": "=Nuevo pedido detectado - {{ $now.format('dd/MM/yyyy HH:mm') }}",
+        "emailType": "text",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', '', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        -1360,
+        3760
+      ],
+      "id": "101d8fa0-438e-4009-aa7d-a602c3825952",
+      "name": "Notificar Equipo Comercial",
+      "webhookId": "e2fa4c61-727b-4ea3-b11e-460c74a24a31",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "9BTaCbuwaXVL2Rxr",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTool",
+      "typeVersion": 1.1,
+      "position": [
+        1328,
+        2440
+      ],
+      "id": "b146f610-44d1-4e34-9520-1c4a644f8600",
+      "name": "Responder WhatsApp (Tool)",
+      "webhookId": "0a673c94-72c2-471b-a177-920df59e28ea"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTool",
+      "typeVersion": 1.1,
+      "position": [
+        1328,
+        2780
+      ],
+      "id": "2be74804-1512-4e47-96fc-4c7f6c722d1b",
+      "name": "Responder WhatsApp - Pedidos",
+      "webhookId": "0a673c94-72c2-471b-a177-920df59e28ea"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTool",
+      "typeVersion": 1.1,
+      "position": [
+        1328,
+        3140
+      ],
+      "id": "62d8908c-5b21-45a4-b64a-e000bb82bc7b",
+      "name": "Responder WhatsApp - Soporte",
+      "webhookId": "0a673c94-72c2-471b-a177-920df59e28ea"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTool",
+      "typeVersion": 1.1,
+      "position": [
+        1328,
+        3500
+      ],
+      "id": "3fd0c1fa-4838-43a5-9fa3-5571b3723c47",
+      "name": "Responder WhatsApp - Inventario",
+      "webhookId": "0a673c94-72c2-471b-a177-920df59e28ea"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTool",
+      "typeVersion": 1.1,
+      "position": [
+        1328,
+        3860
+      ],
+      "id": "63148785-cb1b-4ee5-ac32-f62fa649d1a2",
+      "name": "Responder WhatsApp - Proveedores",
+      "webhookId": "0a673c94-72c2-471b-a177-920df59e28ea"
+    }
+  ],
+  "connections": {
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene adjunto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene adjunto?": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Orquestador - Gmail Lc-app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Vision - Leer Adjunto": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Gemini - Gmail Lc-app": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Gmail Lc-app",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder Correo (Tool)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory2": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent - Gmail Lc-app",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Caso Soporte en Lc-app": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Pedido en Lc-app": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini Vision - Leer Adjunto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Consulta Inventario en Lc-app": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Caso Proveedor en Lc-app": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalar a Operaciones Lc-app": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Orquestador Lc-app": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Orquestador - Gmail Lc-app",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory - Orquestador Lc-app": {
+      "ai_memory": [
+        [
+          {
+            "node": "Orquestador - Gmail Lc-app",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente Pedidos": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orquestador - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente Soporte": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orquestador - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente Inventario": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orquestador - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente Proveedores": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orquestador - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Pedidos": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente Pedidos",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory - Pedidos": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente Pedidos",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder Correo - Pedidos": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pedidos",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Soporte": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente Soporte",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory - Soporte": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente Soporte",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder Correo - Soporte": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Soporte",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Inventario": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente Inventario",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory - Inventario": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente Inventario",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Consulta Inventario en Lc-app 2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Inventario",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder Correo - Inventario": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Inventario",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Proveedores": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente Proveedores",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory - Proveedores": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente Proveedores",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Caso Proveedor en Lc-app 2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Proveedores",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder Correo - Proveedores": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Proveedores",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Pedido en Lc-app 2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pedidos",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Caso Soporte en Lc-app 2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Soporte",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Orquestador - Gmail Lc-app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar Equipo Comercial": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pedidos",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder WhatsApp (Tool)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Gmail Lc-app",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder WhatsApp - Pedidos": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pedidos",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder WhatsApp - Soporte": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Soporte",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder WhatsApp - Inventario": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Inventario",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder WhatsApp - Proveedores": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Proveedores",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "staticData": {
+    "node:Schedule Trigger": {
+      "recurrenceRules": []
+    },
+    "node:Gmail Trigger": {
+      "Gmail Trigger": {
+        "lastTimeChecked": 1773911103,
+        "possibleDuplicates": [
+          "19d05576411dd857",
+          "19d04a8f33a15329"
+        ]
+      }
+    },
+    "node:Gmail Trigger1": {
+      "Gmail Trigger1": {
+        "lastTimeChecked": 1772731629
+      }
+    },
+    "node:⏰ Trigger Semanal (Lunes 7am)": {
+      "recurrenceRules": []
+    }
+  },
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "796b45f9a32e48b23cd3cbb0e097eb1c430d077caec14999378d5d23578a21a9"
+  }
+}

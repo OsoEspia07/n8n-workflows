@@ -1,0 +1,941 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1400,
+        3200
+      ],
+      "id": "gmail-trigger-main",
+      "name": "Gmail Trigger"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.from }}",
+              "operation": "contains",
+              "value2": "@isiigo.com"
+            },
+            {
+              "value1": "={{ $json.from }}",
+              "operation": "contains",
+              "value2": "@notificaciones.vision.davivienda.com"
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -1200,
+        3200
+      ],
+      "id": "filtro-remitentes-excluidos",
+      "name": "Filtro - Remitentes Excluidos"
+    },
+    {
+      "parameters": {
+        "functionCode": "const gmailId = $json.id || $json.message_id || 'unknown';\nconst remitente = $json.from || '';\nconst asunto = $json.subject || '';\nconst cuerpo = $json.text || $json.snippet || '';\nconst fecha = new Date($json.date || Date.now());\n\nreturn {\n  gmail_message_id: gmailId,\n  remitente: remitente,\n  asunto: asunto,\n  cuerpo: cuerpo,\n  fecha_recibida: fecha.toISOString(),\n  timestamp_procesamiento: new Date().toISOString()\n};"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        -1000,
+        3200
+      ],
+      "id": "extraer-datos-basicos",
+      "name": "Extraer Datos Basicos"
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1F5ceuf1-ja8LClww6h1AieQwLTAv9aGMLmQqUM0B6Vc",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Log_Procesamiento"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        -800,
+        3200
+      ],
+      "id": "verificar-duplicado",
+      "name": "Verificar Duplicado"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.length || 0 }}",
+              "operation": "equals",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        3200
+      ],
+      "id": "es-nuevo-correo",
+      "name": "Es correo nuevo"
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1F5ceuf1-ja8LClww6h1AieQwLTAv9aGMLmQqUM0B6Vc",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Remitentes_Confiables"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        -400,
+        3200
+      ],
+      "id": "buscar-remitente-confiable",
+      "name": "Buscar Remitente Confiable"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.length || 0 }}",
+              "operation": "greaterThan",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        3200
+      ],
+      "id": "remitente-en-tabla",
+      "name": "Remitente en tabla"
+    },
+    {
+      "parameters": {
+        "functionCode": "const remitente_data = $json[0] || {};\nreturn {\n  categoria: remitente_data.categoria_predefinida || 'DESCONOCIDA',\n  empresa: remitente_data.empresa || '',\n  clasificacion_rapida: true,\n  metodo: 'tabla_confiables',\n  confianza: 100\n};"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        0,
+        3050
+      ],
+      "id": "clasificar-rapido",
+      "name": "Clasificacion Rapida"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "Asunto: {{ $json.asunto }}\nRemitente: {{ $json.remitente }}\nCuerpo: {{ $json.cuerpo }}",
+        "options": {
+          "systemMessage": "Eres un agente de clasificacion de correos. Debes clasificar el correo en UNA sola categoria:\n\n1. PAGO - Residente envia comprobante o notifica que realizó pago\n2. PQRS - Residente solicita, reclama, queja o sugiere algo\n3. SERVICIOS PÚBLICOS - Empresa prestadora (agua, luz, gas, etc) con factura\n4. FACTURAS - Factura de proveedor o contratista del edificio\n\nResponde SOLO en JSON:\n{\n  \"categoria\": \"PAGO|PQRS|SERVICIOS PÚBLICOS|FACTURAS\",\n  \"confianza\": 85,\n  \"apartamento\": \"A016 o No identificado\",\n  \"monto\": 850000,\n  \"empresa\": \"Nombre si aplica\",\n  \"tipo_servicio\": \"Luz|Agua|Gas|Internet|Aseo|Otro\",\n  \"metodo_pago\": \"Transferencia|PSE|Efectivo\",\n  \"tipo_pqrs\": \"Peticion|Queja|Reclamo|Sugerencia\",\n  \"proveedor\": \"Nombre si es FACTURAS\",\n  \"concepto\": \"Descripcion\"\n}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        0,
+        3350
+      ],
+      "id": "ai-agent-clasificacion",
+      "name": "AI Agent - Clasificacion"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash-001"
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        3350
+      ],
+      "id": "gemini-model",
+      "name": "Gemini 2.0 Flash",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Bf4SAZDoHBDwaV9e",
+          "name": "Google Gemini API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "const esRapida = $json.clasificacion_rapida === true;\nconst data = esRapida ? $json : $json;\n\nreturn {\n  categoria: data.categoria || 'DESCONOCIDA',\n  confianza: esRapida ? 100 : (data.confianza || 0),\n  metodo: esRapida ? 'tabla' : 'gemini',\n  apartamento: data.apartamento || 'No identificado',\n  monto: data.monto || null,\n  empresa: data.empresa || '',\n  metodo_pago: data.metodo_pago || '',\n  tipo_pqrs: data.tipo_pqrs || '',\n  tipo_servicio: data.tipo_servicio || '',\n  periodo: data.periodo || '',\n  proveedor: data.proveedor || '',\n  concepto: data.concepto || ''\n};"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        200,
+        3200
+      ],
+      "id": "merge-clasificaciones",
+      "name": "Merge Clasificacion"
+    },
+    {
+      "parameters": {
+        "functionCode": "const datos = $json;\nconst categoria = datos.categoria;\nconst errores = [];\n\nif (!categoria || categoria === 'DESCONOCIDA') {\n  errores.push('Categoria no identificada');\n}\n\nswitch(categoria) {\n  case 'PAGO':\n    if (!datos.monto || datos.monto <= 0) errores.push('Monto no identificado');\n    if (!datos.metodo_pago) errores.push('Metodo de pago no identificado');\n    if (datos.apartamento === 'No identificado') errores.push('Apartamento no identificado');\n    break;\n  case 'PQRS':\n    if (datos.apartamento === 'No identificado') errores.push('Apartamento no identificado');\n    if (!datos.tipo_pqrs) errores.push('Tipo de PQRS no identificado');\n    break;\n  case 'SERVICIOS PÚBLICOS':\n    if (!datos.empresa) errores.push('Empresa no identificada');\n    if (!datos.monto || datos.monto <= 0) errores.push('Monto no identificado');\n    break;\n  case 'FACTURAS':\n    if (!datos.proveedor) errores.push('Proveedor no identificado');\n    if (!datos.monto || datos.monto <= 0) errores.push('Monto no identificado');\n    break;\n}\n\nreturn {\n  valido: errores.length === 0,\n  errores: errores,\n  mensaje_error: errores.join(', ')\n};"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        400,
+        3200
+      ],
+      "id": "validar-datos",
+      "name": "Validar Datos"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.valido }}",
+              "operation": "equals",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        600,
+        3200
+      ],
+      "id": "datos-validos",
+      "name": "Datos validos"
+    },
+    {
+      "parameters": {
+        "functionCode": "const tipo_map = {'PAGO': 'PAG', 'PQRS': 'PQRS', 'SERVICIOS PÚBLICOS': 'SP', 'FACTURAS': 'FAC'};\nconst categoria = $json.categoria;\nconst tipo = tipo_map[categoria] || 'ID';\nconst fecha = new Date();\nconst dateStr = fecha.getFullYear().toString() + String(fecha.getMonth() + 1).padStart(2, '0') + String(fecha.getDate()).padStart(2, '0');\nconst random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');\nconst ms = (fecha.getTime() % 10000).toString().padStart(4, '0');\nconst id_generado = `${tipo}-${dateStr}-${random}-${ms.slice(-3)}`;\n\nreturn {\n  id_generado: id_generado,\n  tipo: tipo,\n  fecha: dateStr,\n  timestamp_generacion: fecha.toISOString()\n};"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        800,
+        3200
+      ],
+      "id": "generar-id-unico",
+      "name": "Generar ID Unico"
+    },
+    {
+      "parameters": {
+        "functionCode": "function extraerMonto(texto) {\n  if (!texto) return null;\n  const patrones = [\n    { regex: /\\$\\s*(\\d{1,3}(?:\\.\\d{3})*)/g, dividir: '.' },\n    { regex: /\\$\\s*(\\d{1,3}(?:,\\d{3})*)/g, dividir: ',' },\n    { regex: /(\\d+)\\s*(?:COP|pesos|cop)/gi, dividir: null },\n    { regex: /[Mm]onto:\\s*\\$?(\\d+)/gi, dividir: null },\n    { regex: /[Vv]alor:\\s*\\$?(\\d+)/gi, dividir: null }\n  ];\n  for (let patron of patrones) {\n    const match = patron.regex.exec(texto);\n    if (match) {\n      let monto = match[1];\n      if (patron.dividir) monto = monto.replace(new RegExp(patron.dividir, 'g'), '');\n      return parseInt(monto, 10);\n    }\n  }\n  return null;\n}\nconst monto = extraerMonto($json.cuerpo);\nreturn {\n  monto_encontrado: monto,\n  monto_display: monto ? monto.toLocaleString('es-CO') + ' COP' : 'No encontrado',\n  precision: monto ? 'alta' : 'baja'\n};"
+      },
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        800,
+        3350
+      ],
+      "id": "extraer-monto-mejorado",
+      "name": "Extraer Monto"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1F5ceuf1-ja8LClww6h1AieQwLTAv9aGMLmQqUM0B6Vc",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Log_Procesamiento"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "log_ID": "={{ $('generar-id-unico').json.id_generado }}",
+            "gmail_message_id": "={{ $json.gmail_message_id }}",
+            "timestamp": "={{ $now.format('dd/MM/yyyy HH:mm:ss') }}",
+            "remitente": "={{ $json.remitente }}",
+            "asunto": "={{ $json.asunto }}",
+            "categoria": "={{ $json.categoria }}",
+            "estado": "éxito",
+            "ids_generados": "={{ $('generar-id-unico').json.id_generado }}"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1000,
+        3050
+      ],
+      "id": "registrar-log-exito",
+      "name": "Registrar Log Exito"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.categoria }}",
+              "operation": "equals",
+              "value2": "PAGO"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        3200
+      ],
+      "id": "es-pago",
+      "name": "Es PAGO"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1F5ceuf1-ja8LClww6h1AieQwLTAv9aGMLmQqUM0B6Vc",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Pagos_Administracion"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Pago_ID": "={{ $('generar-id-unico').json.id_generado }}",
+            "Apto_ID": "={{ $json.apartamento }}",
+            "Fecha": "={{ $now.format('dd/MM/yyyy') }}",
+            "Monto_COP": "={{ $('extraer-monto-mejorado').json.monto_encontrado }}",
+            "Metodo": "={{ $json.metodo_pago }}",
+            "Estado": "Por verificar",
+            "Contabilidad": ""
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1200,
+        3050
+      ],
+      "id": "registrar-pago-sheets",
+      "name": "Registrar Pago"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.categoria }}",
+              "operation": "equals",
+              "value2": "PQRS"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        3200
+      ],
+      "id": "es-pqrs",
+      "name": "Es PQRS"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1F5ceuf1-ja8LClww6h1AieQwLTAv9aGMLmQqUM0B6Vc",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "PQRS"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Caso_ID": "={{ $('generar-id-unico').json.id_generado }}",
+            "Apto_ID": "={{ $json.apartamento }}",
+            "Fecha": "={{ $now.format('dd/MM/yyyy') }}",
+            "Tipo": "={{ $json.tipo_pqrs }}",
+            "Descripcion": "={{ $json.cuerpo.substring(0, 100) }}",
+            "Estado": "Abierto"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1400,
+        3050
+      ],
+      "id": "registrar-pqrs-sheets",
+      "name": "Registrar PQRS"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.categoria }}",
+              "operation": "equals",
+              "value2": "SERVICIOS PÚBLICOS"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        3200
+      ],
+      "id": "es-servicios-publicos",
+      "name": "Es SERVICIOS PUBLICOS"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1F5ceuf1-ja8LClww6h1AieQwLTAv9aGMLmQqUM0B6Vc",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 722845238,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "SP_ID": "={{ $('generar-id-unico').json.id_generado }}",
+            "Fecha": "={{ $now.format('dd/MM/yyyy') }}",
+            "Empresa": "={{ $json.empresa }}",
+            "Tipo_Servicio": "={{ $json.tipo_servicio }}",
+            "Periodo": "={{ $json.periodo }}",
+            "Monto_COP": "={{ $('extraer-monto-mejorado').json.monto_encontrado }}",
+            "Estado": "Pendiente"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1600,
+        3050
+      ],
+      "id": "registrar-servicios-publicos",
+      "name": "Registrar Servicios Publicos"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.categoria }}",
+              "operation": "equals",
+              "value2": "FACTURAS"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        3200
+      ],
+      "id": "es-facturas",
+      "name": "Es FACTURAS"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1F5ceuf1-ja8LClww6h1AieQwLTAv9aGMLmQqUM0B6Vc",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 335798702,
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "FAC_ID": "={{ $('generar-id-unico').json.id_generado }}",
+            "Fecha": "={{ $now.format('dd/MM/yyyy') }}",
+            "Proveedor": "={{ $json.proveedor }}",
+            "Concepto": "={{ $json.concepto }}",
+            "Monto_COP": "={{ $('extraer-monto-mejorado').json.monto_encontrado }}",
+            "Estado": "Por revisar"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1800,
+        3050
+      ],
+      "id": "registrar-facturas",
+      "name": "Registrar Facturas"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.remitente }}",
+        "subject": "=Confirmacion de recibido - {{ $('generar-id-unico').json.id_generado }}",
+        "emailType": "text",
+        "message": "=Recibimos tu correo. Sera procesado en breve.\nID: {{ $('generar-id-unico').json.id_generado }}\n\nAdministracion Prados del Country"
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        1800,
+        3200
+      ],
+      "id": "responder-correo",
+      "name": "Responder Correo"
+    },
+    {
+      "parameters": {
+        "sendTo": "contabilidadepc134@gmail.com",
+        "subject": "=Pago registrado - {{ $json.apartamento }} - {{ $('extraer-monto-mejorado').json.monto_display }}",
+        "emailType": "text",
+        "message": "=Nuevo pago recibido:\nID: {{ $('generar-id-unico').json.id_generado }}\nApto: {{ $json.apartamento }}\nMonto: {{ $('extraer-monto-mejorado').json.monto_display }}\nMetodo: {{ $json.metodo_pago }}\nFecha: {{ $now.format('dd/MM/yyyy HH:mm') }}"
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        3050
+      ],
+      "id": "enviar-contabilidad",
+      "name": "Enviar a Contabilidad"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1F5ceuf1-ja8LClww6h1AieQwLTAv9aGMLmQqUM0B6Vc",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Log_Procesamiento"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "log_ID": "={{ 'LOG-ERR-' + $now.format('yyyyMMdd-HHmmss') }}",
+            "gmail_message_id": "={{ $json.gmail_message_id }}",
+            "timestamp": "={{ $now.format('dd/MM/yyyy HH:mm:ss') }}",
+            "remitente": "={{ $json.remitente }}",
+            "asunto": "={{ $json.asunto }}",
+            "categoria": "ERROR_VALIDACION",
+            "estado": "error",
+            "ids_generados": ""
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        3500
+      ],
+      "id": "registrar-log-error",
+      "name": "Registrar Error Log"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.remitente }}",
+        "subject": "=Informacion faltante en tu solicitud",
+        "emailType": "text",
+        "message": "=No pudimos procesar tu correo por la siguiente informacion faltante:\n\n{{ $json.mensaje_error }}\n\nPor favor, reenvía con los datos completos.\n\nAdministracion Prados del Country"
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        1000,
+        3500
+      ],
+      "id": "responder-error",
+      "name": "Responder Error"
+    }
+  ],
+  "connections": {
+    "gmail-trigger-main": {
+      "main": [
+        [
+          {
+            "node": "filtro-remitentes-excluidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "filtro-remitentes-excluidos": {
+      "main": [
+        [
+          {
+            "node": "extraer-datos-basicos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extraer-datos-basicos": {
+      "main": [
+        [
+          {
+            "node": "verificar-duplicado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "verificar-duplicado": {
+      "main": [
+        [
+          {
+            "node": "es-nuevo-correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "es-nuevo-correo": {
+      "main": [
+        [
+          {
+            "node": "buscar-remitente-confiable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "registrar-log-error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buscar-remitente-confiable": {
+      "main": [
+        [
+          {
+            "node": "remitente-en-tabla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "remitente-en-tabla": {
+      "main": [
+        [
+          {
+            "node": "clasificar-rapido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ai-agent-clasificacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "clasificar-rapido": {
+      "main": [
+        [
+          {
+            "node": "merge-clasificaciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ai-agent-clasificacion": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "gemini-model",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ],
+      "main": [
+        [
+          {
+            "node": "merge-clasificaciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "merge-clasificaciones": {
+      "main": [
+        [
+          {
+            "node": "validar-datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "validar-datos": {
+      "main": [
+        [
+          {
+            "node": "datos-validos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "datos-validos": {
+      "main": [
+        [
+          {
+            "node": "generar-id-unico",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "responder-error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "generar-id-unico": {
+      "main": [
+        [
+          {
+            "node": "extraer-monto-mejorado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "extraer-monto-mejorado": {
+      "main": [
+        [
+          {
+            "node": "registrar-log-exito",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "registrar-log-exito": {
+      "main": [
+        [
+          {
+            "node": "es-pago",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "es-pago": {
+      "main": [
+        [
+          {
+            "node": "registrar-pago-sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "es-pqrs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "registrar-pago-sheets": {
+      "main": [
+        [
+          {
+            "node": "enviar-contabilidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "enviar-contabilidad": {
+      "main": [
+        [
+          {
+            "node": "responder-correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "es-pqrs": {
+      "main": [
+        [
+          {
+            "node": "registrar-pqrs-sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "es-servicios-publicos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "registrar-pqrs-sheets": {
+      "main": [
+        [
+          {
+            "node": "responder-correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "es-servicios-publicos": {
+      "main": [
+        [
+          {
+            "node": "registrar-servicios-publicos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "es-facturas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "registrar-servicios-publicos": {
+      "main": [
+        [
+          {
+            "node": "responder-correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "es-facturas": {
+      "main": [
+        [
+          {
+            "node": "registrar-facturas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "registrar-facturas": {
+      "main": [
+        [
+          {
+            "node": "responder-correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "responder-error": {
+      "main": [
+        [
+          {
+            "node": "registrar-log-error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "prados-agente-v2-corregido",
+    "version": "2.0"
+  }
+}

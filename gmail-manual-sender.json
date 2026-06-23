@@ -1,0 +1,176 @@
+{
+  "name": "Saborea - Envio manual Gmail lacteos",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e9919614-a390-4544-99ae-802fd30589b9",
+      "name": "Inicio manual - revisar y enviar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const CONTACTOS = [\n  {\n    negocio: 'Casa Mexicana Express Oaxaca Cedritos',\n    email: 'info@casamexicanaexpress.com',\n    zona: 'Cedritos / Usaquen',\n    nicho: 'Mexicano / cocina casual',\n    producto: 'Crema de leche, queso fresco, mozzarella, mantequilla y yogurt para salsas, toppings y cocina mexicana',\n    prioridad: 'Alta',\n    fuente: 'https://restaurantesenbogota.com/restaurante/casa-mexicana-express-oaxaca-cedritos'\n  },\n  {\n    negocio: 'Cafe & Brunch',\n    email: 'cafebrunchcandelaria@gmail.com',\n    zona: 'San Luis / Usaquen - via La Calera',\n    nicho: 'Brunch / desayunos',\n    producto: 'Leche, yogurt griego, crema de leche, mantequilla y quesos para brunch, pancakes, bebidas y postres',\n    prioridad: 'Alta',\n    fuente: 'https://es.cybo.com/CO-biz/caf%C3%A9-brunch'\n  },\n  {\n    negocio: 'Restaurante Teo Estiatorio',\n    email: 'teoestiatorio@gmail.com',\n    zona: 'San Patricio / Usaquen',\n    nicho: 'Mediterraneo / restaurante mediano',\n    producto: 'Yogurt griego, mantequilla, crema de leche, ricotta, burrata y quesos para entradas, salsas y cocina mediterranea',\n    prioridad: 'Alta',\n    fuente: 'https://es.cybo.com/CO-biz/restaurante-teo-estiatorio'\n  },\n  {\n    negocio: 'Buenas Migas',\n    email: 'buenasmigaspanaderia@gmail.com',\n    zona: 'Zona G / Chapinero',\n    nicho: 'Panaderia / cafe',\n    producto: 'Mantequilla, crema de leche, leche, yogurt griego y queso crema para panaderia, desayunos y bebidas',\n    prioridad: 'Alta',\n    fuente: 'https://es.cybo.com/CO-biz/buenas-migas_1h'\n  },\n  {\n    negocio: 'CAVA Wine Bar & Shop',\n    email: 'cavabogota@gmail.com',\n    zona: 'Chapinero / Nueva Granada',\n    nicho: 'Wine bar / tapas',\n    producto: 'Burrata, ricotta, quesos para cocina, mantequilla y crema de leche para tapas, entradas y eventos',\n    prioridad: 'Media',\n    fuente: 'https://es.cybo.com/CO-biz/cava-wine-bar-shop'\n  },\n  {\n    negocio: 'El Chorote Sopitas y Frijolada',\n    email: 'elchorotesyf140@gmail.com',\n    zona: 'Calle 140 / Usaquen',\n    nicho: 'Cocina tradicional / desayunos',\n    producto: 'Crema de leche, mantequilla, queso campesino, mozzarella y leche para desayunos, sopas y acompanamientos',\n    prioridad: 'Media',\n    fuente: 'https://es.cybo.com/CO-biz/el-chorote-sopitas-y-frijolada'\n  },\n  {\n    negocio: 'Restaurante Rio',\n    email: 'quieroirario@gmail.com',\n    zona: 'Chapinero Alto',\n    nicho: 'Restaurante independiente / cocina de autor',\n    producto: 'Mantequilla, crema de leche, burrata, ricotta y quesos para cocina, salsas y entradas',\n    prioridad: 'Media',\n    fuente: 'https://es.cybo.com/CO-biz/r%C3%ADo-sabores-y-experiencias'\n  },\n  {\n    negocio: 'Sabor De Mi Negra',\n    email: 'sabordeminegra1@gmail.com',\n    zona: 'Chapinero / norte oriental',\n    nicho: 'Cocina tradicional / restaurante pequeno',\n    producto: 'Mantequilla, crema de leche, queso fresco y leche para desayunos, cocina caliente y acompanamientos',\n    prioridad: 'Media',\n    fuente: 'https://co.todosnegocios.com/sabor-de-mi-negra-300-3417086'\n  },\n  {\n    negocio: 'The Pot Asian Casual',\n    email: 'veggiegroupco@gmail.com',\n    zona: 'Chico / Chapinero',\n    nicho: 'Vegetariano / cocina casual',\n    producto: 'Yogurt griego, crema de leche, mantequilla y quesos para salsas, bowls vegetarianos y preparaciones especiales',\n    prioridad: 'Media',\n    fuente: 'https://es.cybo.com/CO-biz/the-pot-asian-casual_1i'\n  },\n  {\n    negocio: 'Sopitas y Frijoladas Chapinero',\n    email: 'sopitasyfrijolada@gmail.com',\n    zona: 'Chapinero / Quesada',\n    nicho: 'Cocina casera / corrientazo',\n    producto: 'Queso campesino, crema de leche, mantequilla y leche para desayunos, sopas y cocina diaria',\n    prioridad: 'Media',\n    fuente: 'https://direccion.com.co/lugar/bogota/sopitas-y-frijoladas-chapinero/'\n  },\n  {\n    negocio: 'La Terracita Peru',\n    email: 'laterracitaperu@gmail.com, joseluislazo2006@gmail.com',\n    zona: 'Chapinero Alto',\n    nicho: 'Peruano / restaurante pequeno',\n    producto: 'Mantequilla, crema de leche, leche y quesos para cocina caliente, salsas y preparaciones de restaurante',\n    prioridad: 'Media',\n    fuente: 'https://www.consulado.pe/es/Bogota/Lists/Restaurantes%20Peruanos/DispForm.aspx?ContentTypeId=0x010057A36B5ADC7F9C45AE1F820B25C8271F&ID=34'\n  },\n  {\n    negocio: 'Cafe Rose Usaquen',\n    email: 'lasocialusaquen@gmail.com',\n    zona: 'Usaquen',\n    nicho: 'Cafe / brunch',\n    producto: 'Leche, yogurt griego, crema de leche, mantequilla y quesos para bebidas, brunch y postres',\n    prioridad: 'Alta',\n    fuente: 'https://co.todosnegocios.com/caf%C3%A9-ros%C3%A9-302-7889689'\n  },\n  {\n    negocio: 'La Cava 80 & La Pizzeria De La Cava',\n    email: 'chopoalf@hotmail.com',\n    zona: 'Chapinero / Calle 80',\n    nicho: 'Pizzeria / bar pequeno',\n    producto: 'Mozzarella, quesos para pizza, crema de leche, mantequilla y ricotta para preparaciones italianas',\n    prioridad: 'Alta',\n    fuente: 'https://co.todosnegocios.com/la-cava_22L-312-3621450'\n  },\n  {\n    negocio: 'Pizza School',\n    email: 'contactanos@pizzaschool.com.co',\n    zona: 'Chico / Chapinero',\n    nicho: 'Pizza / cocina y talleres',\n    producto: 'Mozzarella, ricotta, burrata, parmesano, crema de leche y mantequilla para pizzas, clases y eventos',\n    prioridad: 'Alta',\n    fuente: 'https://co.todosnegocios.com/pizza-school-315-6878447'\n  },\n  {\n    negocio: 'Arbol del Pan',\n    email: 'panaderiaarboldelpan@gmail.com',\n    zona: 'Chapinero Alto',\n    nicho: 'Panaderia artesanal / cafe',\n    producto: 'Mantequilla, crema de leche, leche y yogurt griego para panaderia, bebidas y postres',\n    prioridad: 'Alta',\n    fuente: 'https://co.todosnegocios.com/%C3%A1rbol-del-pan-312-7039828'\n  },\n  {\n    negocio: 'Pasteleria Turquesa',\n    email: 'pasteleriaturquesa@gmail.com',\n    zona: 'Chapinero / Quinta Camacho',\n    nicho: 'Pasteleria / panaderia',\n    producto: 'Crema de leche, mantequilla, leche, yogurt griego y queso crema para tortas, postres y panaderia',\n    prioridad: 'Alta',\n    fuente: 'https://co.todosnegocios.com/pasteler%C3%ADa-turquesa-321-3921164'\n  },\n  {\n    negocio: 'IL NONNO Trattoria de Barrio',\n    email: 'info@ilnonno.co',\n    zona: 'Minuto de Dios / noroccidente',\n    nicho: 'Italiano / trattoria de barrio',\n    producto: 'Mozzarella, burrata, ricotta, parmesano, crema de leche y mantequilla para pasta, pizza y postres',\n    prioridad: 'Alta',\n    fuente: 'https://www.ilnonno.co/cont%C3%A1ctanos'\n  },\n  {\n    negocio: 'Kraken Rock Cafe Bar',\n    email: 'krakenbarchapinero@gmail.com, gerenciaelfugitivosas@gmail.com',\n    zona: 'Chapinero',\n    nicho: 'Bar / comida casual',\n    producto: 'Quesos para cocina, mozzarella, crema de leche y mantequilla para entradas, hamburguesas y snacks',\n    prioridad: 'Media',\n    fuente: 'https://es.cybo.com/CO-biz/kraken-rock-caf%C3%A9-bar'\n  },\n  {\n    negocio: 'La Tremenda Gourmet Restaurante',\n    email: 'latremendagourmet@hotmail.com',\n    zona: 'Galerias / Teusaquillo norte',\n    nicho: 'Comida rapida gourmet / restaurante pequeno',\n    producto: 'Mozzarella, quesos para hamburguesas, mantequilla y crema de leche para salsas y cocina diaria',\n    prioridad: 'Media',\n    fuente: 'https://es.cybo.com/CO-biz/la-tremenda-gourmet-restaurante'\n  },\n  {\n    negocio: 'Restaurante Gitane',\n    email: 'gitane@dlksa.net',\n    zona: 'La Cabrera / Chapinero',\n    nicho: 'Mediterraneo / restaurante mediano',\n    producto: 'Burrata, ricotta, yogurt griego, crema de leche y mantequilla para entradas, salsas y cocina mediterranea',\n    prioridad: 'Media',\n    fuente: 'https://es.cybo.com/CO-biz/restaurante-gitane'\n  },\n  {\n    negocio: 'Stromboli Deep Dish Pizza',\n    email: 'stromboli.ddp@gmail.com',\n    zona: 'Quinta Camacho / Chapinero',\n    nicho: 'Pizzeria independiente',\n    producto: 'Mozzarella, quesos para pizza, ricotta, parmesano, crema de leche y mantequilla',\n    prioridad: 'Media',\n    fuente: 'https://co.todosnegocios.com/stromboli-deep-dish-pizza-1-3101455'\n  }\n];\n\nconst CONFIG = {\n  asunto: 'Propuesta de lacteos para su cocina | Saborea',\n  limiteEnvios: 50,\n  segundosEntreCorreos: 1,\n  whatsapp: '3192131246',\n  instagram: '@saborea.bog'\n};\n\nfunction escapeHtml(value) {\n  return String(value ?? '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#39;');\n}\n\nfunction normalizeEmailList(raw) {\n  const emails = String(raw ?? '')\n    .replace(/[;\\n\\r\\t]+/g, ',')\n    .split(',')\n    .map((email) => email.trim().replace(/^[<\\s\"']+|[>\\s\"',;:.]+$/g, ''))\n    .filter((email) => /^[^\\s@,;<>]+@[^\\s@,;<>]+\\.[^\\s@,;<>]+$/.test(email));\n\n  return [...new Set(emails.map((email) => email.toLowerCase()))].join(', ');\n}\n\nconst seenEmails = new Set();\nconst output = [];\n\nfor (const contacto of CONTACTOS) {\n  const to = normalizeEmailList(contacto.email);\n  if (!to) continue;\n\n  const dedupeKey = to.toLowerCase().replace(/\\s+/g, '');\n  if (seenEmails.has(dedupeKey)) continue;\n  seenEmails.add(dedupeKey);\n\n  const negocio = escapeHtml(contacto.negocio || 'equipo');\n  const producto = escapeHtml(contacto.producto || 'crema de leche, mantequilla, mozzarella, yogurt griego y otros lacteos para cocina');\n\n  const html = `\n<p>Hola equipo de <strong>${negocio}</strong>,</p>\n<p>Soy Adriana de <strong>Saborea</strong>. Estamos abasteciendo restaurantes, cafes, pastelerias, pizzerias y cocinas del norte de Bogota con lacteos para operacion diaria.</p>\n<p>Por su tipo de negocio, creo que puede tener sentido revisar esta linea: <strong>${producto}</strong>.</p>\n<p>Manejamos productos como crema de leche, mantequilla, mozzarella, burrata, yogurt griego, quesos para cocina y leche cruda. Podemos enviar lista de precios y coordinar una muestra o primer pedido pequeno contra entrega.</p>\n<p>Si les interesa, respondan este correo o escriban al WhatsApp <strong>${CONFIG.whatsapp}</strong>.</p>\n<p>Gracias,<br>Saborea<br>Instagram: ${CONFIG.instagram}<br>WhatsApp: ${CONFIG.whatsapp}</p>`;\n\n  output.push({\n    json: {\n      to,\n      subject: CONFIG.asunto,\n      html,\n      negocio: contacto.negocio,\n      zona: contacto.zona,\n      nicho: contacto.nicho,\n      producto: contacto.producto,\n      prioridad: contacto.prioridad,\n      fuente: contacto.fuente,\n      segundosEntreCorreos: CONFIG.segundosEntreCorreos\n    }\n  });\n}\n\nreturn output.slice(0, CONFIG.limiteEnvios);\n"
+      },
+      "id": "fa0116d0-3195-4f94-8bf6-ee66f4cf55a6",
+      "name": "Preparar prospectos y correo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { status: \"terminado\", mensaje: \"Campana procesada. Revisa ejecuciones y enviados en Gmail.\" } }];"
+      },
+      "id": "12a5d4a3-0287-46a8-b332-44827e31c532",
+      "name": "Fin de envio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Saborea"
+        }
+      },
+      "id": "0cb5d099-e591-4c5c-ae1c-3e8f37334267",
+      "name": "Enviar correo Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        912,
+        224
+      ],
+      "webhookId": "63383fda-04fc-4f62-865b-192c5a1881f8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YXLwhzN7UJcrOQn2",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 1
+      },
+      "id": "19ee6255-0e12-4e23-8963-6540f012fa68",
+      "name": "Esperar entre correos",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1136,
+        400
+      ],
+      "webhookId": "42e35abc-53d6-417a-82d0-57bdce8ab6bf"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "cac9f684-712a-4fd1-96c9-5bcd7a707d35",
+      "name": "Enviar uno por uno",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        688,
+        416
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Inicio manual - revisar y enviar": {
+      "main": [
+        [
+          {
+            "node": "Preparar prospectos y correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar prospectos y correo": {
+      "main": [
+        [
+          {
+            "node": "Enviar uno por uno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar correo Gmail": {
+      "main": [
+        [
+          {
+            "node": "Esperar entre correos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar entre correos": {
+      "main": [
+        [
+          {
+            "node": "Enviar uno por uno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar uno por uno": {
+      "main": [
+        [
+          {
+            "node": "Fin de envio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enviar correo Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "6771c212-71dc-403e-990e-9dda9557b064",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0298decc0aff1ce6d4823974d8c4c37106e4471b05a2c2c5624367c29f6dfb0c"
+  },
+  "nodeGroups": [],
+  "id": "0Y1uNvMK3fDR2SD4",
+  "tags": []
+}

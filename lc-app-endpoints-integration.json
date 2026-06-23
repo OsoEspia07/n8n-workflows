@@ -1,0 +1,133 @@
+{
+  "name": "Lc-app Endpoints - Solo Herramientas HTTP",
+  "nodes": [
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra un pedido o una oportunidad comercial en Lc-app. Usala cuando el correo tenga intencion de compra, cotizacion o reposicion. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'PEDIDO_EMAIL',\\n  origen: 'N8N_GMAIL_PEDIDOS',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'PEDIDO',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: $fromAI('Tipo_Cliente', 'MINORISTA / DISTRIBUIDOR / HORECA / OTRO', 'string'),\\n  catalogoSolicitado: $fromAI('Catalogo_Solicitado', 'Categoria o catalogo solicitado si aplica', 'string'),\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'PEDIDO'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        220,
+        260
+      ],
+      "id": "82f8d4df-8ee1-4a16-b70e-e1c5f73bb759",
+      "name": "Registrar Pedido en Lc-app",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra un caso de soporte o postventa en Lc-app. Usala para reclamos, devoluciones, seguimiento o novedades. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'SOPORTE_EMAIL',\\n  origen: 'N8N_GMAIL_SOPORTE',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'SOPORTE',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: $fromAI('Tipo_Cliente', 'CLIENTE / DISTRIBUIDOR / OTRO', 'string'),\\n  catalogoSolicitado: '',\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'SOPORTE'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        480,
+        260
+      ],
+      "id": "8462326a-ad28-4be1-816d-cb1fad95994f",
+      "name": "Registrar Caso Soporte en Lc-app",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra una consulta de inventario o catalogo en Lc-app. Usala para disponibilidad, stock, precios o portafolio. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'INVENTARIO_EMAIL',\\n  origen: 'N8N_GMAIL_INVENTARIO',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'INVENTARIO',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: $fromAI('Tipo_Cliente', 'CLIENTE / DISTRIBUIDOR / OTRO', 'string'),\\n  catalogoSolicitado: $fromAI('Catalogo_Solicitado', 'Producto, linea o catalogo solicitado', 'string'),\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'INVENTARIO'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        740,
+        260
+      ],
+      "id": "88fd02e5-4e75-4488-acf1-44dbfa413405",
+      "name": "Registrar Consulta Inventario en Lc-app",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra un caso de proveedor en Lc-app. Usala para ofertas de abastecimiento, cuentas de cobro, facturas comerciales o contactos B2B. No uses Sheets.",
+        "method": "POST",
+        "url": "http://localhost:8090/api/integrations/n8n/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  tipoEvento: 'PROVEEDOR_EMAIL',\\n  origen: 'N8N_GMAIL_PROVEEDORES',\\n  canal: 'EMAIL',\\n  idExterno: $('Gmail Trigger').item.json.id || '',\\n  remitenteId: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  remitenteNombre: $('Gmail Trigger').item.json.from?.value?.[0]?.name || '',\\n  email: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n  subject: $('Gmail Trigger').item.json.subject || '',\\n  mensaje: (($('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || 'Sin contenido') + '\\n\\nResumen estructurado del agente:\\n' + $fromAI('Resumen', 'Resumen claro del caso', 'string')),\\n  intencion: 'PROVEEDOR',\\n  prioridad: $fromAI('Prioridad', 'ALTA / MEDIA / BAJA', 'string'),\\n  nombreCliente: $fromAI('Nombre_Cliente', 'Nombre del cliente o empresa si aparece', 'string'),\\n  direccion: $fromAI('Direccion', 'Direccion de entrega o ubicacion relacionada si aplica', 'string'),\\n  tipoCliente: 'PROVEEDOR',\\n  catalogoSolicitado: $fromAI('Linea_Ofrecida', 'Linea, producto o servicio ofrecido', 'string'),\\n  payload: {\\n    asuntoOriginal: $('Gmail Trigger').item.json.subject || '',\\n    remitente: $('Gmail Trigger').item.json.from?.value?.[0]?.address || '',\\n    textoCorreo: $('Gmail Trigger').item.json.text || $('Gmail Trigger').item.json.snippet || '',\\n    categoriaOperativa: 'PROVEEDOR'\\n  }\\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1000,
+        260
+      ],
+      "id": "169ac197-42c8-4961-b91a-5f1bfb32e604",
+      "name": "Registrar Caso Proveedor en Lc-app",
+      "disabled": true
+    }
+  ],
+  "connections": {},
+  "settings": {},
+  "staticData": null,
+  "pinData": {},
+  "triggerCount": 0,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
